@@ -30,6 +30,7 @@ console-subscriber = { version = "0.4", optional = true }
 
 # HTTP client for Stellar RPC JSON-RPC calls
 reqwest = { version = "0.11", features = ["json"] }
+url = "2"
 
 # Database
 sqlx = { version = "0.7", features = ["postgres", "runtime-tokio-native-tls", "uuid", "chrono", "json"] }

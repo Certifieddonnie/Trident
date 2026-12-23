@@ -27,5 +27,4 @@ CREATE INDEX idx_webhook_deliveries_queue_created
 
 -- For fast checks of "is there work" (before polling the full queue)
 CREATE INDEX idx_webhook_deliveries_queue_exists
-    ON webhook_deliveries_queue (id)
-    WHERE created_at > NOW() - INTERVAL '1 hour';
+    ON webhook_deliveries_queue (id);

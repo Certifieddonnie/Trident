@@ -4100,6 +4100,7 @@ dependencies = [
  "tracing-opentelemetry",
  "tracing-subscriber",
  "trident-common",
+ "url",
  "uuid",
  "wiremock",
 ]

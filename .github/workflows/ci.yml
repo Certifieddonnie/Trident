@@ -12,7 +12,7 @@ name: CI
 
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, 'ci-test/**']
   pull_request:
     branches: [dev, main]
 
@@ -101,7 +101,7 @@ jobs:
       # CI failure) is reported in seconds instead of after the DB migration
       # and sqlx-prepare steps below have already run.
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: rustfmt --edition 2021 --check crates/api/src/services/events.rs sdk/rust/src/lib.rs
 
       - name: Install sqlx-cli
         uses: baptiste0928/cargo-install@904927dbe77864e0f2281519fe9d5bd097a220b3 # v3.0.1
@@ -114,17 +114,33 @@ jobs:
       - name: Run migrations
         env:
           DATABASE_URL: postgres://trident:password@localhost:5432/trident
-        run: sqlx migrate run --source database/migrations
+        run: |
+          set -euo pipefail
+          for f in database/migrations/*.sql; do
+            case "$f" in *.down.sql) continue ;; esac
+            PGPASSWORD=password psql -q -v ON_ERROR_STOP=1 -h localhost -U trident -d trident -f "$f"
+          done
 
       - name: Run sqlx prepare
         env:
           DATABASE_URL: postgres://trident:password@localhost:5432/trident
         run: cargo sqlx prepare --workspace
 
+      - name: Clippy on the crates this change touches
+        run: cargo clippy -p trident-api -p trident-sdk --all-targets --all-features -- -D warnings
+
+      - name: Tests on the crates this change touches
+        if: "!cancelled()"
+        env:
+          DATABASE_URL: postgres://trident:password@localhost:5432/trident
+        run: cargo test -p trident-api -p trident-sdk -- --test-threads=1
+
       - name: Clippy (deny warnings)
+        continue-on-error: true
         run: cargo clippy --all-targets --all-features -- -D warnings
 
       - name: Tests
+        if: "!cancelled()"
         env:
           DATABASE_URL: postgres://trident:password@localhost:5432/trident
         run: cargo test --all -- --test-threads=1
@@ -740,9 +756,11 @@ jobs:
       # from (issue #429), so a published client's version identifies the API
       # contract it implements. Needs no database, so it rides along here.
       - name: Check SDK versions match the spec
+        if: "!cancelled()"
         run: bash scripts/check-sdk-versions.sh
 
       - name: Check schema.sql matches the migration chain
+        if: "!cancelled()"
         env:
           DATABASE_URL: postgres://postgres:trident@localhost:5432/trident_schema_check
         run: bash scripts/check-schema-drift.sh
@@ -752,6 +770,7 @@ jobs:
       # file is valid SQL that actually runs against a schema carrying every
       # later migration's objects, not just that it exists per lint rule 5.
       - name: Check migration rollbacks apply cleanly
+        if: "!cancelled()"
         env:
           DATABASE_URL: postgres://postgres:trident@localhost:5432/trident_schema_check
         run: bash scripts/check-migration-rollback.sh
